@@ -297,11 +297,19 @@ contract LedgerStorage {
         titheAccrued[borrower] += (borrowerAmount * deltaIndex) / 1e36;
     }
 
-    function _rewardBearingDebt(
-        address borrower,
-        address market
-    ) internal view virtual returns (uint256) {
-        return
-            crossChainDebt(borrower, market) + sameChainDebt(borrower, market);
+    function debtStartedHere(address borrower, address market) public view returns (uint256 debt) {
+        address token = underlyingOf[market];
+        uint256 index = MarketPool(market).borrowIndex();
+
+        Loan[] memory outbound = outboundLoans[borrower][token];
+        for (uint256 i = 0; i < outbound.length; i++) {
+            if (outbound[i].srcEid == currentEid) {
+                debt += (outbound[i].principal * index) / outbound[i].borrowIndex;
+            }
+        }
+    }
+
+    function _rewardBearingDebt(address borrower, address market) internal view virtual returns (uint256) {
+        return debtStartedHere(borrower, market) + sameChainDebt(borrower, market);
     }
 }
